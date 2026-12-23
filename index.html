@@ -26,40 +26,39 @@
   --ink:#efe4c4;
 }
 
-body{
+html,body{
   margin:0;
-  padding:12px;
-  background:var(--bg);
-  color:var(--ink);
-  font:15px/1.5 Georgia,serif;
-  text-align:center;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  background:#000;
 }
 
 canvas{
-  width:min(100%,960px,130vh);
-  image-rendering:pixelated;
-  border:4px solid #8a6a2f;
-}
-
-#stage{
-  position:relative;
-  display:inline-block;
-  width:min(100%,960px,130vh);
-}
-
-#stage canvas{
-  box-sizing:border-box;
+  display:block;
   width:100%;
+  height:100%;
+  object-fit:contain;
+  image-rendering:pixelated;
 }
 
+#info{
+  position:fixed;
+  top:env(safe-area-inset-top,0px);
+  left:0;
+  right:0;
+  margin:6px;
+  text-align:center;
+  color:#fff;
+  font:15px Georgia,serif;
+  text-shadow:0 0 4px #000,0 0 4px #000;
+  pointer-events:none;
+}
 </style>
 </head>
 <body>
-<div id="stage">
 <canvas id="view" width="240" height="160"></canvas>
-</div>
 <p id="info"></p>
-<p>Move: WASD. Swing sword: Space. Pause: Esc.</p>
 <script>
 const T=16,KEY="heist2",WIND={guard:560,archer:900,heavy:1000};
 const PLACES=[["Great Court","#c9bc9f","#b7a98f","#4b4266","#a8324a"],["Royal Library","#a87b52","#976b45","#4a2f22","#2f6b4f"],["Banquet Hall","#d8c7a8","#8f4a4a","#6b3a2e","#d9a441"],["Royal Garden","#8fb366","#7fa35a","#5d6b52","#c65b8a"],["Treasury","#d6c27a","#c4ae62","#3d3a52","#2d5f9e"],["Underground Vault","#6d7486","#60677a","#2b2f3d","#4aa6a0"]];
@@ -545,7 +544,7 @@ function reset(keep){
   queued=null;
   sound("rope");
   const news=night==2?" Archers are on watch, and one potion hides in the furniture.":night==4?" A Heavy Guard defends the throne. One blow from him is fatal.":"";
-  note="Floor "+night+", the "+PLACES[(night-1)%PLACES.length][0]+". Steal the crown, then return to the rope."+news;
+  note="Floor "+night+", the "+PLACES[(night-1)%PLACES.length][0]+". Steal the crown, then return to the rope."+news+(night==1?" WASD: move. Space: swing. Esc: pause. Click for full screen.":"");
 }
 
 function move(who,x,y,dur){
@@ -980,7 +979,9 @@ function write(text,x,y,color,size){
 }
 
 function menu(){
-  rect(view,"rgba(20,10,30,.6)",0,0,240,160);
+  rect(view,"rgba(20,10,30,.6)",0,0,wide,160);
+  view.save();
+  view.translate((wide-240)/2,0);
   rect(view,"#1a1020",50,26,140,108);
   rect(view,"#e0b04a",52,28,136,104);
   rect(view,"#6b1b2c",55,31,130,98);
@@ -1004,6 +1005,7 @@ function menu(){
       rect(view,"#f2c14e",x+3,y+8,3,4);
     }
   });
+  view.restore();
 }
 
 function glow(x,y,size,inner,outer,core){
@@ -1011,13 +1013,36 @@ function glow(x,y,size,inner,outer,core){
   shade.addColorStop(0,inner);
   shade.addColorStop(1,outer);
   view.fillStyle=shade;
-  view.fillRect(0,0,240,160);
+  view.fillRect(0,0,wide,160);
 }
+
+let wide=240;
+
+function fit(){
+  wide=Math.max(240,Math.min(576,Math.round(160*innerWidth/innerHeight)));
+  view.canvas.width=wide;
+}
+
+function full(){
+  if(!document.fullscreenElement&&document.documentElement.requestFullscreen){
+    document.documentElement.requestFullscreen().catch(()=>{});
+  }
+}
+
+addEventListener("resize",fit);
+
+addEventListener("click",full);
+
+document.addEventListener("fullscreenchange",()=>{
+  if(!document.fullscreenElement){
+    pause(true);
+  }
+});
 
 function render(){
   const k=Math.min(1,(now-player.moved)/player.dur);
   const cx=(player.px+(player.x-player.px)*k)*T,cy=(player.py+(player.y-player.py)*k)*T;
-  const camx=Math.round(Math.max(0,Math.min(W*T-240,cx-112))),camy=Math.round(Math.max(0,Math.min(H*T-160,cy-72)));
+  const camx=Math.round(Math.max(0,Math.min(W*T-wide,cx-wide/2+8))),camy=Math.round(Math.max(0,Math.min(H*T-160,cy-72)));
   view.drawImage(back,-camx,-camy);
   rect(view,"#c9a36a",start.x*T+7-camx,start.y*T-90-camy,2,100);
   rect(view,"#6e4426",start.x*T-12-camx,start.y*T-98-camy,40,8);
@@ -1105,7 +1130,7 @@ function render(){
   for(let y=1;y<H-1;y+=4){
     for(let x=2;x<W-1;x+=5){
       const px=x*T-camx,py=y*T-camy;
-      if(map[y][x]!=1||map[y+1][x]!=0||px<-60||px>300||py<-60||py>220){
+      if(map[y][x]!=1||map[y+1][x]!=0||px<-60||px>wide+60||py<-60||py>220){
         continue;
       }
       const flick=(now/110+x|0)%3;
@@ -1116,7 +1141,7 @@ function render(){
     }
   }
   for(let i=0;i<22;i++){
-    rect(view,"rgba(255,240,200,.35)",(i*53+now/90)%240,(i*37+Math.sin(now/900+i)*6+160)%160,1,1);
+    rect(view,"rgba(255,240,200,.35)",(i*53+now/90)%wide,(i*37+Math.sin(now/900+i)*6+160)%160,1,1);
   }
   glow(cx-camx+8,cy-camy+8,170,"rgba(12,6,26,0)","rgba(12,6,26,.72)",55);
   for(let i=0;i<player.hp;i++){
@@ -1128,7 +1153,7 @@ function render(){
   }
   crown(4,148);
   write(memo.crowns,18,147,"#fff",2);
-  write("BEST "+memo.best,190,149,"#fff",1);
+  write("BEST "+memo.best,wide-50,149,"#fff",1);
   write("F "+memo.night,4,16,"#fff",1);
   if(paused){
     menu();
@@ -1258,6 +1283,7 @@ try{
 }catch(err){
   memo=fresh();
 }
+fit();
 reset();
 requestAnimationFrame(loop);
 </script>
